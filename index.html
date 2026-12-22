@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Calendar</title>
+<style>
+  :root { --bg:#14213d; --door:#fca311; --locked:#2b3a67; --text:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { text-align:center; padding:24px 12px 8px; }
+  h1 { margin:0 0 6px; }
+  .sub { opacity:.75; font-size:.95rem; }
+  .month { max-width:900px; margin:24px auto 6px; padding:0 16px; font-size:1.2rem; border-bottom:1px solid #ffffff33; }
+  .grid { max-width:900px; margin:0 auto; padding:12px 16px; display:grid;
+          grid-template-columns:repeat(auto-fill,minmax(80px,1fr)); gap:10px; }
+  .door { aspect-ratio:1; border:0; border-radius:12px; background:var(--door); color:#14213d;
+          font-size:1.3rem; font-weight:700; cursor:pointer; transition:transform .15s; }
+  .door:hover:not(:disabled) { transform:scale(1.07); }
+  .door.locked { background:var(--locked); color:#ffffff88; cursor:not-allowed; }
+  .door.opened { background:#8ecae6; }
+  .door small { display:block; font-size:.6rem; font-weight:400; }
+  #modal { position:fixed; inset:0; background:#000c; display:none; align-items:center; justify-content:center; padding:16px; }
+  #modal.show { display:flex; }
+  .box { background:#fff; color:#111; border-radius:14px; max-width:720px; width:100%; max-height:92vh; overflow:auto; padding:20px; }
+  .box img, .box video { max-width:100%; border-radius:8px; display:block; margin:10px auto; }
+  .box audio { width:100%; margin:10px 0; }
+  .box iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:8px; }
+  .close { float:right; font-size:1.5rem; background:none; border:0; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="sub" id="sub"></div>
+</header>
+<noscript><p style="text-align:center">Please enable JavaScript to see the calendar.</p></noscript>
+<div id="cal"></div>
+
+<div id="modal"><div class="box">
+  <button class="close" id="close" aria-label="Close">&times;</button>
+  <h2 id="mTitle"></h2>
+  <div id="mBody"></div>
+</div></div>
+
+<script>
+/* ===== SETTINGS ===== */
+const TITLE = "Memories of home <3";
+const START = "2026-12-24";   // first day
+const END   = "2027-03-25";   // last day (inclusive)
+
+/* ===== CONTENT =====
+   Key = date (YYYY-MM-DD). Anything not listed shows the default message.
+   type: "text" | "image" | "video" | "audio" | "youtube"
+   src:  file path (e.g. "media/day1.jpg") or, for youtube, the video ID.
+*/
+const CONTENT = {
+  "2026-12-24": { title:"Day 0", type:"video",   src:"Christmas gifts 2026/Day 0.mp4", text:"Christmas, but very long ago..." },
+  "2026-12-25": { title:"Day 1", type:"video",   src:"Christmas gifts 2026/Day 1.mp4", text: "Please appreciate your wonderful bum waggling, Nina's seemingly drug-induced belly dance and my opera voice." },
+  "2026-12-26": { title:"Day 2", type:"image",   src:"Christmas gifts 2026/Day 2.jpeg", text:"The 'girl's' trip in Graz ;)" },
+  "2026-12-27": { title:"Day 3", type:"audio",   src:"Christmas gifts 2026/Day 3.mp4" },
+  "2026-12-28": { title:"Day 4", type:"image",   src:"Christmas gifts 2026/Day 4.jpg", text:"Always a knack for style." },
+  "2026-12-29": { title:"Day 5", type:"image",   src:"Christmas gifts 2026/Day 5.jpeg", text:"Such a model." },
+  "2026-12-30": { title:"Day 6", type:"image",   src:"Christmas gifts 2026/Day 6.JPG", text:"Cutie patootieee."},
+  "2026-12-31": { title:"Day 7", type:"image",   src:"Christmas gifts 2026/Day 7.jpeg", text:"I think I am a great photographer."},
+  "2027-01-01": { title:"Day 8", type:"video",   src:"Christmas gifts 2026/Day 8.mp4", text:"Love you <3"},
+  "2027-01-02": { title:"Day 9", type:"image",   src:"Christmas gifts 2026/Day 9.JPG"},
+  "2027-01-03": { title:"Day 10", type:"image",  src:"Christmas gifts 2026/Day 10.jpeg", text:"What a cute family - a hope you miss us, tsts ;D"},
+  "2027-01-04": { title:"Day 11", type:"image",  src:"Christmas gifts 2026/Day 11.JPG", text:"First day of school!"},
+  "2027-01-05": { title:"Day 12", type:"image",  src:"Christmas gifts 2026/Day 12.JPG", text:"Silly billies."},
+  "2027-01-06": { title:"Day 13", type:"image",  src:"Christmas gifts 2026/Day 13.JPG", text:"A long time ago..."},
+  "2027-01-07": { title:"Day 14", type:"image",  src:"Christmas gifts 2026/Day 14.jpeg", text:"Turns out you can't bake a cake after an eye operation :D"},
+  "2027-01-08": { title:"Day 15", type:"video",  src:"Christmas gifts 2026/Day 15.mp4", text:"Footie skills are unmatched."},
+  "2027-01-09": { title:"Day 16", type:"image",  src:"Christmas gifts 2026/Day 16.jpeg", text:"Please put this on your hinge profile hihi."},
+  "2027-01-10": { title:"Day 17", type:"image",  src:"Christmas gifts 2026/Day 17.jpeg"},
+  "2027-01-11": { title:"Day 18", type:"image",  src:"Christmas gifts 2026/Day 18.JPG", text:"Don't realllyyy know what you were trying to accomplish here hahaaa."},
+  "2027-01-12": { title:"Day 19", type:"image",  src:"Christmas gifts 2026/Day 19.JPG", text:"First school day back when you were cute ;)"},
+  "2027-01-13": { title:"Day 20", type:"image",  src:"Christmas gifts 2026/Day 20.jpeg", text:"Dad would like to say helloooo"},
+  "2027-01-14": { title:"Day 21", type:"video",  src:"Christmas gifts 2026/Day 21.mp4", text:"Strawberry flip ala Flozzy boy."},
+  "2027-01-15": { title:"Day 22", type:"image",  src:"Christmas gifts 2026/Day 22.jpeg"},
+  "2027-01-16": { title:"Day 23", type:"image",  src:"Christmas gifts 2026/Day 23.JPG", text:"Katharina as always the only one with a normal expression."}, 
+  "2027-01-17": { title:"Day 24", type:"image",  src:"Christmas gifts 2026/Day 24.JPG", text:"Wonderful teeth."},
+  "2027-01-18": { title:"Day 25", type:"image",  src:"Christmas gifts 2026/Day 25.jpeg"},
+  "2027-01-19": { title:"Day 26", type:"audio",  src:"Christmas gifts 2026/Day 26.mp4", text:"Happy birthday you old man <3"},
+  "2027-01-20": { title:"Day 27", type:"image",  src:"Christmas gifts 2026/Day 27.jpg", text:"Remeber this photo well, because tomorrow you'll see how quickly time changes :("},
+  "2027-01-21": { title:"Day 28", type:"image",  src:"Christmas gifts 2026/Day 28.jpeg", text:"And just like that, we're nearly 15 years older."},
+  "2027-01-22": { title:"Day 29", type:"image",  src:"Christmas gifts 2026/Day 29.jpeg", text:"Nina is begging for you to come back."},
+  "2027-01-23": { title:"Day 30", type:"image",  src:"Christmas gifts 2026/Day 30.JPG", text:"Hello Mr Attractive."},
+  "2027-01-24": { title:"Day 31", type:"image",  src:"Christmas gifts 2026/Day 31.jpeg"},
+  "2027-01-25": { title:"Day 32", type:"video",  src:"Christmas gifts 2026/Day 32.mp4", text:"I don't even know if you're in this, Nina definitely is, but it's so hilarious how terrible this is I hope it makes you laugh either way."},
+  "2027-01-26": { title:"Day 33", type:"image",  src:"Christmas gifts 2026/Day 33.JPG"},
+  "2027-01-27": { title:"Day 34", type:"image",  src:"Christmas gifts 2026/Day 34.jpeg", text:"Dad looks constipated."},
+  "2027-01-28": { title:"Day 35", type:"image",  src:"Christmas gifts 2026/Day 35.JPG", text:"...and now I look constipated. Which is much more likely than Dad yesterday."},
+  "2027-01-29": { title:"Day 36", type:"image",  src:"Christmas gifts 2026/Day 36.JPG"},
+  "2027-01-30": { title:"Day 37", type:"image",  src:"Christmas gifts 2026/Day 37.jpeg", text:"A rare photo where we all look halfway presentable ;)"}, 
+  "2027-01-31": { title:"Day 38", type:"video",  src:"Christmas gifts 2026/Day 38.mp4", text:"Not a memory per se, but something we have laughed together as a family a million times!"},
+  "2027-02-01": { title:"Day 39", type:"image",  src:"Christmas gifts 2026/Day 39.JPG", text:"Interesting choice of hat."},
+  "2027-02-02": { title:"Day 40", type:"image",  src:"Christmas gifts 2026/Day 40.jpeg", text:"Mum is awaiting your return as well."},
+  "2027-02-03": { title:"Day 41", type:"image",  src:"Christmas gifts 2026/Day 41.JPG", text:"I look so uninterested, you remain a cutie."},
+  "2027-02-04": { title:"Day 42", type:"image",  src:"Christmas gifts 2026/Day 42.JPG", text:"You've grown just a wee bit haha."},
+  "2027-02-05": { title:"Day 43", type:"image",  src:"Christmas gifts 2026/Day 43.JPG"},
+  "2027-02-06": { title:"Day 44", type:"image",  src:"Christmas gifts 2026/Day 44.jpeg", text:"Now exactly a year ago, sad days."},
+  "2027-02-07": { title:"Day 45", type:"video",  src:"Christmas gifts 2026/Day 45.mp4"},
+  "2027-02-08": { title:"Day 46", type:"image",  src:"Christmas gifts 2026/Day 46.jpeg", text:"Dad's asking where you are. He's going crazy - as you can see."},
+  "2027-02-09": { title:"Day 47", type:"image",  src:"Christmas gifts 2026/Day 47.JPG", text:"Of course Mili and Basti have to make it into this calendar too ;)"},
+  "2027-02-10": { title:"Day 48", type:"image",  src:"Christmas gifts 2026/Day 48.JPG", text:"Hope you didn't drop me after this."},
+  "2027-02-11": { title:"Day 49", type:"image",  src:"Christmas gifts 2026/Day 49.jpeg"},
+  "2027-02-12": { title:"Day 50", type:"image",  src:"Christmas gifts 2026/Day 50.JPG", text:"Idk where this but it looks sick. I'm for us going back there & you and Nina recreate this."},
+  "2027-02-13": { title:"Day 51", type:"image",  src:"Christmas gifts 2026/Day 51.JPG", text:"Okay Mr Aesthetic Picture."},
+  "2027-02-14": { title:"Day 52", type:"video",  src:"Christmas gifts 2026/Day 52.mp4"},
+  "2027-02-15": { title:"Day 53", type:"image",  src:"Christmas gifts 2026/Day 53.JPG", text:"Teeth have been lost as you can see. Thank God you get them back, not your style hihi."},
+  "2027-02-16": { title:"Day 54", type:"image",  src:"Christmas gifts 2026/Day 54.jpeg", text:"Just realised it looks like I have a big ass crown of Christmas tree on my head LOL."},
+  "2027-02-17": { title:"Day 55", type:"image",  src:"Christmas gifts 2026/Day 55.jpeg", text:"You haven't really got more photogenic over the years, can't lie ;D"}, 
+  "2027-02-18": { title:"Day 56", type:"image",  src:"Christmas gifts 2026/Day 56.JPG", text:"A bunch of random people I don't know, but you and Nina look cute."}, 
+  "2027-02-19": { title:"Day 57", type:"video",  src:"Christmas gifts 2026/Day 57.mp4", text:"Another family favourite to make you laugh."}, 
+  "2027-02-20": { title:"Day 58", type:"image",  src:"Christmas gifts 2026/Day 58.JPG", text:"Such a handyman."},
+  "2027-02-21": { title:"Day 59", type:"image",  src:"Christmas gifts 2026/Day 59.JPG", text:"Awwwwww!"}, 
+  "2027-02-22": { title:"Day 60", type:"image",  src:"Christmas gifts 2026/Day 60.png", text:"The perfect couple (ignore the girl, I don't support threesomes."},
+  "2027-02-23": { title:"Day 61", type:"image",  src:"Christmas gifts 2026/Day 61.jpeg"},
+  "2027-02-24": { title:"Day 62", type:"image",  src:"Christmas gifts 2026/Day 62.JPG", text: "Again, only Nina looks normal."},
+  "2027-02-25": { title:"Day 63", type:"video",  src:"Christmas gifts 2026/Day 63.mp4", text: "Another football video, even better than the lost one imo."},
+  "2027-02-26": { title:"Day 64", type:"image",  src:"Christmas gifts 2026/Day 64.jpg", text:"Something tells me this is still the face you use to chat up girls."},
+  "2027-02-27": { title:"Day 65", type:"image",  src:"Christmas gifts 2026/Day 65.jpeg", text:"Forhead as big as your brain."},
+  "2027-02-28": { title:"Day 66", type:"audio",  src:"Christmas gifts 2026/Day 66.m4a"},
+  "2027-03-01": { title:"Day 67", type:"image",  src:"Christmas gifts 2026/Day 67.JPG", text:"Skiing in Austria - bet you wish you were here now haha."},
+  "2027-03-02": { title:"Day 68", type:"image",  src:"Christmas gifts 2026/Day 68.JPG", text:"Finally found a photo with Mum again, wuhu."},
+  "2027-03-03": { title:"Day 69", type:"image",  src:"Christmas gifts 2026/Day 69.JPG"},
+  "2027-03-04": { title:"Day 70", type:"image",  src:"Christmas gifts 2026/Day 70.png", text:"And then you say you're not gay, tsts."},
+  "2027-03-05": { title:"Day 71", type:"video",  src:"Christmas gifts 2026/Day 71.mp4", text:"And it also turns out you can't throw a ball after an eye operation."},
+  "2027-03-06": { title:"Day 72", type:"image",  src:"Christmas gifts 2026/Day 72.JPG", text:"Such luscious hair."},
+  "2027-03-07": { title:"Day 73", type:"image",  src:"Christmas gifts 2026/Day 73.JPG", text:"Always caring for me, what a hero ;)"},
+  "2027-03-08": { title:"Day 74", type:"video",  src:"Christmas gifts 2026/Day 74.mp4", text:"If this doesn't make you piss yourself, I can't help you."},
+  "2027-03-09": { title:"Day 75", type:"image",  src:"Christmas gifts 2026/Day 75.JPG", text:"Nothing like a good double chin to make a memorable pic."},
+  "2027-03-10": { title:"Day 76", type:"image",  src:"Christmas gifts 2026/Day 76.jpg", text:"Dad nearly drowning lols."},
+  "2027-03-11": { title:"Day 77", type:"video",  src:"Christmas gifts 2026/Day 77.mp4", text:"One last family favourite for you to ensure you get your daily dose of TV."},
+  "2027-03-12": { title:"Day 78", type:"image",  src:"Christmas gifts 2026/Day 78.JPG", text:"What a baby face."},
+  "2027-03-13": { title:"Day 79", type:"image",  src:"Christmas gifts 2026/Day 79.JPG", text:"Can't get over how young you look."},
+  "2027-03-14": { title:"Day 80", type:"image",  src:"Christmas gifts 2026/Day 80.JPG"},
+  "2027-03-15": { title:"Day 81", type:"video",  src:"Christmas gifts 2026/Day 81.mp4", text:"A musical genius living in the next room to me, how lucky I was."},
+  "2027-03-16": { title:"Day 82", type:"image",  src:"Christmas gifts 2026/Day 82.JPG", text:"The next 4 pictures are you and Nina when you were young, feast your eyes."},
+  "2027-03-17": { title:"Day 83", type:"image",  src:"Christmas gifts 2026/Day 83.JPG"},
+  "2027-03-18": { title:"Day 84", type:"image",  src:"Christmas gifts 2026/Day 84.JPG"},
+  "2027-03-19": { title:"Day 85", type:"image",  src:"Christmas gifts 2026/Day 85.JPG", text:"...and the last of the 'Flozzy and Nina' series."},
+  "2027-03-20": { title:"Day 86", type:"video",  src:"Christmas gifts 2026/Day 86.mp4", text:"With this hilarious performance, the calendar has come to an end. Can't wait to see you <3"},
+};
+const DEFAULT = { title:"Surprise", type:"text", text:"Nothing added for this day yet." };
+/* ==================== */
+
+const pad = n => String(n).padStart(2,"0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d); };
+const preview = new URLSearchParams(location.search).has("preview");
+let opened = [];
+try { opened = JSON.parse(localStorage.getItem("opened") || "[]"); } catch (e) {}
+const todayKey = key(new Date());
+
+document.getElementById("title").textContent = TITLE;
+document.getElementById("sub").textContent = preview ? "Preview mode: all doors unlocked" : "A new door opens every day";
+
+const cal = document.getElementById("cal");
+let grid = null, lastMonth = "";
+for (let d = parse(START), i = 1; d <= parse(END); d.setDate(d.getDate()+1), i++) {
+  const k = key(d);
+  const mName = d.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  if (mName !== lastMonth) {
+    lastMonth = mName;
+    const h = document.createElement("div"); h.className = "month"; h.textContent = mName;
+    grid = document.createElement("div"); grid.className = "grid";
+    cal.append(h, grid);
+  }
+  const b = document.createElement("button");
+  const locked = !preview && k > todayKey;
+  b.className = "door" + (locked ? " locked" : "") + (opened.includes(k) ? " opened" : "");
+  b.disabled = locked;
+  b.innerHTML = `${d.getDate()}<small>${d.toLocaleDateString("en-GB",{weekday:"short"})}</small>`;
+  b.onclick = () => { show(k, i); b.classList.add("opened");
+    if (!opened.includes(k)) { opened.push(k); try { localStorage.setItem("opened", JSON.stringify(opened)); } catch (e) {} } };
+  grid.append(b);
+}
+
+function show(k, i) {
+  const c = CONTENT[k] || DEFAULT;
+  document.getElementById("mTitle").textContent = c.title || ("Day " + i);
+  const body = document.getElementById("mBody"); body.innerHTML = "";
+  const add = el => body.append(el);
+  if (c.type === "image") { const e = document.createElement("img"); e.src = c.src; add(e); }
+  if (c.type === "video") { const e = document.createElement("video"); e.src = c.src; e.controls = true; add(e); }
+  if (c.type === "audio") { const e = document.createElement("audio"); e.src = c.src; e.controls = true; add(e); }
+  if (c.type === "youtube") { const e = document.createElement("iframe");
+    e.src = "https://www.youtube-nocookie.com/embed/" + c.src; e.allowFullscreen = true; add(e); }
+  if (c.text) { const p = document.createElement("p"); p.textContent = c.text; add(p); }
+  document.getElementById("modal").classList.add("show");
+}
+function hide() {
+  document.getElementById("modal").classList.remove("show");
+  document.getElementById("mBody").innerHTML = "";
+}
+document.getElementById("close").onclick = hide;
+document.getElementById("modal").onclick = e => { if (e.target.id === "modal") hide(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+</script>
+</body>
+</html>
